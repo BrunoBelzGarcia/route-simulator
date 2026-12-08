@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src https://api.geoapify.com https://routing.openstreetmap.de; object-src 'none'; base-uri 'none'">
+<title>Route Simulator</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><div class="brand-icon" data-icon="route"></div><h1>Route Simulator</h1></div>
+  <div class="header-actions">
+    <span class="mode"><i></i><span id="device-mode">Map preview</span></span>
+    <button id="phone-connect" class="button"><span data-icon="phone"></span><span id="phone-connect-label">Connect iPhone</span></button>
+    <button id="settings" class="button settings" type="button"><span data-icon="settings"></span> Settings</button>
+  </div>
+</header>
+<main class="workspace">
+  <aside class="sidebar" aria-label="Route workspace">
+    <nav class="tabs" aria-label="Workspace">
+      <button class="tab selected" id="planner-tab" aria-controls="planner" aria-pressed="true"><span data-icon="route"></span> Route planner</button>
+      <button class="tab" id="fixed-tab" aria-controls="fixed" aria-pressed="false"><span data-icon="pin"></span> Fixed location</button>
+      <button class="tab" id="favorites-tab" aria-controls="favorites" aria-pressed="false"><span data-icon="star"></span> Favorites</button>
+    </nav>
+    <div id="planner" class="scroll-pane">
+      <section class="sidebar-section planner-section">
+        <div class="section-heading"><h2>Plan a drive</h2><span class="drive-mode" title="Driving route" data-icon="car"></span></div>
+        <div id="waypoints" class="waypoints"></div>
+        <div class="edit-actions">
+          <button id="add-stop" class="text-button"><span data-icon="plus"></span> Add stop</button>
+          <button id="phone-origin" class="text-button" title="Import a location shared from Apple Maps"><span data-icon="locate"></span> iPhone location</button>
+          <button id="reset" class="text-button subtle">Clear</button>
+        </div>
+        <div id="status" class="status" role="status" hidden></div>
+        <p id="location-status" class="help" role="status" hidden></p>
+        <button id="calculate" class="button primary calculate"><span data-icon="directions"></span> Get driving route</button>
+      </section>
+      <section class="sidebar-section samples-section">
+        <div class="section-heading"><h2>Sample routes</h2></div>
+        <div id="samples" class="samples"></div>
+      </section>
+    </div>
+    <div id="fixed" class="scroll-pane" hidden>
+      <section class="sidebar-section">
+        <div class="section-heading"><h2>Set a fixed location</h2><span class="drive-mode" data-icon="locate"></span></div>
+        <div class="waypoint fixed-field">
+          <div class="field">
+            <label>Location<input id="fixed-input" type="text" placeholder="Place or latitude, longitude" autocomplete="off"></label>
+            <button id="fixed-search" class="icon-button" title="Search for a location" aria-label="Search for a location" data-icon="search"></button>
+          </div>
+          <div id="fixed-results" class="result-list" hidden></div>
+        </div>
+        <div class="edit-actions fixed-actions">
+          <button id="fixed-pin" class="text-button" aria-pressed="false"><span data-icon="pin"></span> Drop a pin</button>
+          <button id="fixed-clear" class="text-button subtle">Clear</button>
+        </div>
+        <p id="fixed-status" class="status" role="status" hidden></p>
+        <button id="fixed-export" class="button primary calculate" disabled><span data-icon="download"></span> Export GPX for Xcode</button>
+        <button id="fixed-apply" class="button primary calculate" hidden disabled><span data-icon="phone"></span> Set Location on iPhone</button>
+      </section>
+    </div>
+    <div id="favorites" class="scroll-pane favorites-pane" hidden>
+      <section class="sidebar-section"><h2>Saved routes</h2><div id="saved-routes" class="favorites-list"></div></section>
+      <section class="sidebar-section"><h2>Saved places</h2><p id="favorites-help" class="help">Select a waypoint field in the planner to choose where a saved place goes.</p><div id="saved-places" class="favorites-list"></div></section>
+    </div>
+    <section id="phone-session" class="sidebar-section device-session" aria-label="iPhone USB session" hidden>
+      <div id="phone-status" class="help" role="status"></div>
+      <button id="phone-restore" class="button" disabled>Restore Real Location</button>
+    </section>
+    <footer class="sidebar-footer"><span data-icon="phone"></span><div><b>Xcode handoff</b><small>Export GPX for a Mac and iPhone</small></div><button id="handoff" class="icon-button" aria-label="Xcode setup instructions" title="Xcode setup instructions" data-icon="info"></button></footer>
+  </aside>
+  <section class="map-workspace" aria-label="Map and route playback">
+    <div id="map" aria-label="Route map"></div>
+    <div class="map-overlays">
+      <div class="route-card" id="route-card">
+        <div class="route-card-icon" data-icon="car"></div>
+        <div class="route-info">
+          <h2 id="route-title">Golden Gate Park</h2>
+          <div id="route-meta" class="route-meta"></div>
+        </div>
+        <button id="save-route" class="icon-button save-route" title="Save route" aria-label="Save route" data-icon="star"></button>
+      </div>
+      <div class="route-card" id="fixed-card" hidden>
+        <div class="route-card-icon" data-icon="locate"></div>
+        <div class="route-info"><h2 id="fixed-name"></h2><div id="fixed-coordinates" class="route-meta"></div></div>
+        <button id="save-fixed" class="icon-button save-route" title="Save place to favorites" aria-label="Save place to favorites" aria-pressed="false" data-icon="star"></button>
+      </div>
+      <div class="map-actions">
+        <button id="pin-mode" class="button" aria-pressed="false"><span data-icon="pin"></span><span id="pin-mode-label">Drop pins</span></button>
+        <button id="directions" class="button" hidden><span data-icon="list"></span> Directions</button>
+      </div>
+    </div>
+    <div class="map-tools">
+      <button id="my-location" class="icon-button" title="Find my location" aria-label="Find my location" data-icon="locate"></button>
+      <button id="zoom-in" class="icon-button" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+      <button id="zoom-out" class="icon-button" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
+      <button id="fit" class="icon-button" title="Fit route" aria-label="Fit route" data-icon="fit"></button>
+    </div>
+    <div id="map-message" class="map-message" role="status" hidden></div>
+    <section class="playback" aria-label="Drive playback">
+      <div class="playback-top">
+        <div class="playback-label"><h2>Drive playback</h2><span id="playback-state" class="playback-state">Ready</span></div>
+        <button id="export" class="button export"><span data-icon="download"></span> Export GPX</button>
+      </div>
+      <div class="telemetry">
+        <div><span>Speed</span><strong id="speed">—</strong></div>
+        <div><span>Heading</span><strong id="heading">—</strong></div>
+        <div><span>Remaining</span><strong id="remaining">—</strong></div>
+        <div><span>ETA</span><strong id="eta">—</strong></div>
+        <div class="coordinates"><span>Current position</span><strong id="position">—</strong></div>
+      </div>
+      <div class="seek-row"><span id="elapsed">0:00</span><input type="range" min="0" max="1" value="0" step="0.01" id="seek" aria-label="Route progress"><span id="duration">0:00</span></div>
+      <div class="transport">
+        <div class="transport-actions">
+          <button id="play" class="button primary play"><span id="play-icon" data-icon="play"></span><span id="play-label">Start drive</span></button>
+          <button id="restart" class="button icon-button" title="Restart from the beginning" aria-label="Restart from the beginning" data-icon="restart"></button>
+          <button id="stop" class="button icon-button" title="Stop drive" aria-label="Stop drive" data-icon="stop"></button>
+          <button id="drive-speed" class="button">Driving speed</button>
+        </div>
+        <div class="speeds" role="group" aria-label="Playback speed">
+          <button class="selected" data-rate="1" aria-pressed="true">1×</button><button data-rate="2" aria-pressed="false">2×</button><button data-rate="5" aria-pressed="false">5×</button>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+<dialog id="dialog"><form method="dialog">
+  <div class="dialog-header"><h2 id="dialog-title"></h2><button type="submit" class="icon-button" value="cancel" aria-label="Close" data-icon="close"></button></div>
+  <div id="dialog-body"></div>
+  <div id="dialog-actions" class="dialog-actions"></div>
+</form></dialog>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/turf.js"></script>
+<script src="core.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
